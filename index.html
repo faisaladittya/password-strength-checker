@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Password Strength Checker</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#e8eef7;
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{background:#131c2e;border:1px solid #24334d;border-radius:20px;padding:28px;max-width:480px;width:100%}
+  h1{font-size:1.5rem;margin:0 0 6px} p.sub{color:#9fb2cc;margin:0 0 20px;font-size:.95rem}
+  .row{display:flex;gap:8px} input{flex:1;padding:14px;border-radius:12px;border:1px solid #2c3d5c;
+  background:#0b1220;color:#fff;font-size:1rem;min-width:0}
+  button{padding:14px 16px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
+  .bar{height:12px;background:#0b1220;border-radius:99px;margin:18px 0 8px;overflow:hidden}
+  .fill{height:100%;width:0;border-radius:99px;transition:width .3s,background .3s}
+  .meta{display:flex;justify-content:space-between;color:#9fb2cc;font-size:.9rem}
+  ul{margin:14px 0 0;padding-left:20px;color:#c9d6ea} li{margin:6px 0}
+  .note{margin-top:18px;font-size:.82rem;color:#7d90ad}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>🔐 Password Strength Checker</h1>
+  <p class="sub">Check how strong a password is. Everything runs in your browser — nothing is sent anywhere.</p>
+  <div class="row">
+    <input id="pw" type="password" placeholder="Type a password…" autocomplete="off">
+    <button id="toggle" type="button">Show</button>
+  </div>
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="meta"><span id="label">Start typing</span><span id="score"></span></div>
+  <ul id="tips"></ul>
+  <p class="note">Tip: a long phrase like <b>correct-horse-battery-42!</b> beats a short complicated one.
+  Use a different password for every account, and turn on two-step verification.</p>
+</main>
+<script>
+const COMMON=new Set(["password","123456","123456789","qwerty","abc123","letmein","admin","welcome","iloveyou","football","monkey","dragon","sunshine","princess","superman","batman","cricket","bangladesh"]);
+const SEQ=["abcdefghijklmnopqrstuvwxyz","0123456789","qwertyuiop","asdfghjkl"];
+function check(pw){
+  const tips=[]; let score=0;
+  if(!pw) return {score:0,label:"Start typing",tips};
+  score+=Math.min(pw.length,20)*2;
+  if(pw.length<8) tips.push("Too short — use at least 12 characters.");
+  else if(pw.length<12) tips.push("12+ characters would be much stronger.");
+  const cls=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9]/].map(r=>r.test(pw));
+  score+=cls.filter(Boolean).length*7;
+  if(!cls[1])tips.push("Add an uppercase letter.");
+  if(!cls[2])tips.push("Add a number.");
+  if(!cls[3])tips.push("Add a symbol like ! # ?");
+  const pool=(cls[0]?26:0)+(cls[1]?26:0)+(cls[2]?10:0)+(cls[3]?33:0);
+  const entropy=pw.length*Math.log2(pool||1);
+  score+=Math.min(entropy/90,1)*30;
+  const low=pw.toLowerCase();
+  if(COMMON.has(low)||COMMON.has(low.replace(/[^a-z]/g,""))){score=Math.min(score,10);tips.unshift("This is a very common password attackers try first!");}
+  if(SEQ.some(s=>{for(let i=0;i<s.length-2;i++){const c=s.slice(i,i+3);if(low.includes(c)||low.includes([...c].reverse().join("")))return true}return false})){score-=10;tips.push("Avoid sequences like abc, 123 or qwerty.");}
+  if(/(.)\1{2,}/.test(pw)){score-=8;tips.push("Avoid repeated characters like aaa or 111.");}
+  score=Math.max(0,Math.min(100,Math.round(score)));
+  const label=score<25?"Very weak":score<45?"Weak":score<65?"Fair":score<85?"Strong":"Excellent";
+  if(score>=85&&!tips.length)tips.push("Great password. Keep a different one for every account.");
+  return {score,label,tips,entropy:entropy.toFixed(1)};
+}
+const pw=document.getElementById("pw"),fill=document.getElementById("fill"),
+label=document.getElementById("label"),scoreEl=document.getElementById("score"),tips=document.getElementById("tips");
+pw.addEventListener("input",()=>{
+  const r=check(pw.value);
+  fill.style.width=r.score+"%";
+  fill.style.background=r.score<25?"#ef4444":r.score<45?"#f97316":r.score<65?"#eab308":r.score<85?"#22c55e":"#10b981";
+  label.textContent=pw.value?`${r.label} · ${r.entropy} bits of entropy`:"Start typing";
+  scoreEl.textContent=pw.value?r.score+"/100":"";
+  tips.innerHTML=r.tips.map(t=>`<li>${t}</li>`).join("");
+});
+document.getElementById("toggle").addEventListener("click",e=>{
+  pw.type=pw.type==="password"?"text":"password";
+  e.target.textContent=pw.type==="password"?"Show":"Hide";
+});
+</script>
+</body>
+</html>
