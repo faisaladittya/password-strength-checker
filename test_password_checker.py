@@ -12,6 +12,17 @@ class TestPasswordChecker(unittest.TestCase):
         self.assertLess(r.score, 25)
         self.assertTrue(any("common" in p for p in r.problems))
 
+    def test_disguised_common_password_is_very_weak(self):
+        for disguised in ("P@ssw0rd123!", "p455w0rd", "Qwerty2024!"):
+            r = check_password(disguised)
+            self.assertLess(r.score, 25, disguised)
+            self.assertTrue(any("common password" in p for p in r.problems),
+                            disguised)
+
+    def test_strong_password_not_flagged_as_common(self):
+        r = check_password("Correct-Horse-Battery-Staple-42!")
+        self.assertFalse(any("common password" in p for p in r.problems))
+
     def test_short_password_flagged(self):
         r = check_password("Ab1!")
         self.assertTrue(any("short" in p.lower() for p in r.problems))

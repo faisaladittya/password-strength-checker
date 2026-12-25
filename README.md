@@ -9,7 +9,9 @@ Everything runs **locally**. No password is stored or sent anywhere.
 
 - **Length** and **character variety** (lowercase, uppercase, digits, symbols)
 - **Entropy estimate** in bits, with a rough offline crack-time
-- **Common passwords** attackers try first (`password`, `123456`, `qwerty`…)
+- **Common passwords** attackers try first (`password`, `123456`, `qwerty`…),
+  including disguised forms like `P@ssw0rd123!` — look-alike symbols and
+  extra digits do not fool attackers' word lists
 - **Patterns**: sequences (`abc`, `123`, `qwerty`), repeats (`aaa`), years
 - **Concrete suggestions** to fix each weakness
 

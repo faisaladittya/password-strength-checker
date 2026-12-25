@@ -29,6 +29,15 @@ COMMON_PASSWORDS = {
 SEQUENCES = ["abcdefghijklmnopqrstuvwxyz", "0123456789",
              "qwertyuiop", "asdfghjkl", "zxcvbnm"]
 
+# Common look-alike substitutions attackers' word lists already try,
+# e.g. P@ssw0rd -> password. Normalising them stops a disguised common
+# password from looking strong just because it has symbols and digits.
+LEET_SUBSTITUTIONS = str.maketrans({
+    "@": "a", "4": "a", "8": "b", "3": "e", "6": "g", "9": "g",
+    "1": "i", "!": "i", "|": "l", "0": "o", "$": "s", "5": "s",
+    "7": "t", "+": "t", "2": "z",
+})
+
 
 @dataclass
 class Report:
@@ -51,6 +60,24 @@ def _pool_size(pw: str) -> int:
     if re.search(r"[^A-Za-z0-9]", pw):
         pool += 33
     return pool
+
+
+def _common_password_match(pw: str) -> str | None:
+    """Return the common password this is, or a disguised form of, if any."""
+    low = pw.lower()
+    if low in COMMON_PASSWORDS:
+        return low
+    letters_only = re.sub(r"[^a-z]", "", low)
+    if letters_only in COMMON_PASSWORDS:
+        return letters_only
+    # Undo look-alike substitutions, then drop trailing digits/symbols
+    # people add to make a common password pass a website's rules,
+    # e.g. P@ssw0rd123! -> password.
+    trimmed = re.sub(r"[\d\W_]+$", "", low)
+    normalised = re.sub(r"[^a-z]", "", trimmed.translate(LEET_SUBSTITUTIONS))
+    if normalised in COMMON_PASSWORDS:
+        return normalised
+    return None
 
 
 def _has_sequence(pw: str) -> bool:
@@ -113,10 +140,16 @@ def check_password(pw: str) -> Report:
     score += min(entropy / 90, 1.0) * 30
 
     # Penalties
-    low = pw.lower()
-    if low in COMMON_PASSWORDS or re.sub(r"[^a-z]", "", low) in COMMON_PASSWORDS:
+    common_match = _common_password_match(pw)
+    if common_match:
         score = min(score, 10)
-        problems.append("This is a very common password attackers try first.")
+        if pw.lower() == common_match:
+            problems.append("This is a very common password attackers try first.")
+        else:
+            problems.append(
+                f"This is a disguised form of the common password "
+                f"'{common_match}' — look-alike symbols and extra digits "
+                f"do not fool attackers' word lists.")
         suggestions.append("Choose something unique that is not in any word list.")
     if _has_sequence(pw):
         score -= 10
