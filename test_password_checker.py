@@ -47,6 +47,27 @@ class TestPasswordChecker(unittest.TestCase):
         self.assertIn("uppercase", joined)
         self.assertIn("number", joined)
 
+    def test_repeated_chunk_flagged(self):
+        for pw in ("TigerTiger#9", "abcabcabc!", "12121212Xy!"):
+            r = check_password(pw)
+            self.assertTrue(any("Repeats the chunk" in p for p in r.problems), pw)
+
+    def test_ordinary_word_not_flagged_as_repeated_chunk(self):
+        r = check_password("Banana-Mountain-River-7!")
+        self.assertFalse(any("Repeats the chunk" in p for p in r.problems))
+
+    def test_full_date_flagged(self):
+        for pw in ("Name15032001!", "Name20010315!", "Name15-03-2001!"):
+            r = check_password(pw)
+            self.assertTrue(any("full date" in p for p in r.problems), pw)
+            # The full-date warning replaces the weaker bare-year warning.
+            self.assertFalse(any("Contains a year" in p for p in r.problems), pw)
+
+    def test_strong_passphrase_has_no_date_or_repeat_warning(self):
+        r = check_password("Correct-Horse-Battery-Staple-42!")
+        self.assertFalse(any("full date" in p for p in r.problems))
+        self.assertFalse(any("Repeats the chunk" in p for p in r.problems))
+
 
 if __name__ == "__main__":
     unittest.main()

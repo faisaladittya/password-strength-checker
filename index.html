@@ -54,6 +54,13 @@ function check(pw){
   if(COMMON.has(low)||COMMON.has(low.replace(/[^a-z]/g,""))){score=Math.min(score,10);tips.unshift("This is a very common password attackers try first!");}
   if(SEQ.some(s=>{for(let i=0;i<s.length-2;i++){const c=s.slice(i,i+3);if(low.includes(c)||low.includes([...c].reverse().join("")))return true}return false})){score-=10;tips.push("Avoid sequences like abc, 123 or qwerty.");}
   if(/(.)\1{2,}/.test(pw)){score-=8;tips.push("Avoid repeated characters like aaa or 111.");}
+  const chunk=(()=>{for(let u=2;u<=low.length/2;u++)for(let i=0;i+2*u<=low.length;i++){const unit=low.slice(i,i+u);if(new Set(unit).size===1)continue;let n=1,pos=i+u;while(low.slice(pos,pos+u)===unit){n++;pos+=u}if((u>=3&&n>=2)||n>=3)return unit}return null})();
+  if(chunk){score-=12;tips.push(`Avoid repeating the chunk "${chunk}" — it looks long but adds almost no guessing work.`);}
+  const validDate=(d,m,y)=>d>=1&&d<=31&&m>=1&&m<=12&&y>=1900&&y<=2099;
+  const hasDate=(pw.match(/\d{8}/g)||[]).some(x=>validDate(+x.slice(0,2),+x.slice(2,4),+x.slice(4))||validDate(+x.slice(2,4),+x.slice(0,2),+x.slice(4))||validDate(+x.slice(6),+x.slice(4,6),+x.slice(0,4)))
+    ||[...pw.matchAll(/(\d{1,2})[-/.](\d{1,2})[-/.]((?:19|20)\d{2})/g)].some(x=>validDate(+x[1],+x[2],+x[3])||validDate(+x[2],+x[1],+x[3]))
+    ||[...pw.matchAll(/((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/g)].some(x=>validDate(+x[3],+x[2],+x[1]));
+  if(hasDate){score-=12;tips.push("Avoid a full date like a birth date — dates about a person are easy to guess.");}
   score=Math.max(0,Math.min(100,Math.round(score)));
   const label=score<25?"Very weak":score<45?"Weak":score<65?"Fair":score<85?"Strong":"Excellent";
   if(score>=85&&!tips.length)tips.push("Great password. Keep a different one for every account.");

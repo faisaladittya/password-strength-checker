@@ -12,7 +12,10 @@ Everything runs **locally**. No password is stored or sent anywhere.
 - **Common passwords** attackers try first (`password`, `123456`, `qwerty`…),
   including disguised forms like `P@ssw0rd123!` — look-alike symbols and
   extra digits do not fool attackers' word lists
-- **Patterns**: sequences (`abc`, `123`, `qwerty`), repeats (`aaa`), years
+- **Patterns**: sequences (`abc`, `123`, `qwerty`), repeats (`aaa`),
+  repeated chunks (`TigerTiger`, `121212`), years, and full dates
+  (`15032001`, `15-03-2001`) — a repeated chunk or a birth date looks
+  long but adds almost no guessing work
 - **Concrete suggestions** to fix each weakness
 
 ## Two ways to use it

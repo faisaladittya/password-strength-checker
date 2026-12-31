@@ -90,6 +90,55 @@ def _has_sequence(pw: str) -> bool:
     return False
 
 
+def _repeated_pattern(pw: str) -> str | None:
+    """Return a chunk repeated back-to-back, e.g. 'abcabc' or '121212'.
+
+    Repeating a chunk makes a password look long while adding almost no
+    guessing work: once an attacker finds the chunk, the rest is free.
+    A 2-character chunk must repeat 3+ times and longer chunks 2+ times,
+    so ordinary words like 'banana' are not flagged.
+    """
+    low = pw.lower()
+    for unit_len in range(2, len(low) // 2 + 1):
+        for start in range(len(low) - unit_len * 2 + 1):
+            unit = low[start:start + unit_len]
+            if len(set(unit)) == 1:
+                continue  # 'aaa' is already covered by the repeat check
+            repeats = 1
+            pos = start + unit_len
+            while low[pos:pos + unit_len] == unit:
+                repeats += 1
+                pos += unit_len
+            if (unit_len >= 3 and repeats >= 2) or repeats >= 3:
+                return unit
+    return None
+
+
+def _looks_like_date(pw: str) -> bool:
+    """True if the password contains a full calendar date.
+
+    Birth dates are among the first things guessed about a person, in
+    forms like 15032001, 20010315 or 15-03-2001. A bare year is handled
+    separately; this catches the whole date.
+    """
+    def valid(day: int, month: int, year: int) -> bool:
+        return 1 <= day <= 31 and 1 <= month <= 12 and 1900 <= year <= 2099
+
+    for digits in re.findall(r"\d{8}", pw):
+        a, b, c = int(digits[:2]), int(digits[2:4]), int(digits[4:])
+        if valid(a, b, c) or valid(b, a, c):        # DDMMYYYY / MMDDYYYY
+            return True
+        if valid(int(digits[6:]), int(digits[4:6]), int(digits[:4])):
+            return True                              # YYYYMMDD
+    for d, m, y in re.findall(r"(\d{1,2})[-/.](\d{1,2})[-/.]((?:19|20)\d{2})", pw):
+        if valid(int(d), int(m), int(y)) or valid(int(m), int(d), int(y)):
+            return True
+    for y, m, d in re.findall(r"((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})", pw):
+        if valid(int(d), int(m), int(y)):
+            return True
+    return False
+
+
 def _crack_time(entropy: float) -> str:
     """Rough offline-attack estimate at 10^10 guesses/second."""
     seconds = (2 ** entropy) / 1e10
@@ -160,7 +209,20 @@ def check_password(pw: str) -> Report:
     if re.fullmatch(r"[a-z]+", pw) or re.fullmatch(r"\d+", pw):
         score -= 10
         problems.append("Only one type of character is used.")
-    if re.search(r"(19|20)\d{2}", pw):
+    repeated = _repeated_pattern(pw)
+    if repeated:
+        score -= 12
+        problems.append(
+            f"Repeats the chunk '{repeated}' — a repeated chunk looks long "
+            f"but adds almost no guessing work.")
+        suggestions.append("Use different words instead of repeating one chunk.")
+    if _looks_like_date(pw):
+        score -= 12
+        problems.append(
+            "Contains a full date (like a birth date) — dates about a "
+            "person are easy to guess or find.")
+        suggestions.append("Remove the date and use unrelated words instead.")
+    elif re.search(r"(19|20)\d{2}", pw):
         score -= 5
         problems.append("Contains a year — birth years are easy to guess.")
 
